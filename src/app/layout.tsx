@@ -5,7 +5,7 @@ export const metadata = {
   description: 'Self-hosted remote device management control plane with mesh VPN, terminals, and fleet operations',
 }
 
-export default function metadataOnly() {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <body className="font-sans antialiased bg-mandala-dark text-white min-h-screen">
