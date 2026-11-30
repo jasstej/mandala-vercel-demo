@@ -1,0 +1,13 @@
+{
+  "framework": "nextjs",
+  "buildCommand": "next build",
+  "output": "true",
+  "routes": {
+    "/api/(.*)": "/api/$1",
+    "/": "/",
+    "/mandala*": "/mandala"
+  },
+  "env": {
+    "NODE_ENV": "production"
+  }
+}

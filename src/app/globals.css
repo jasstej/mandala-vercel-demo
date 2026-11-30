@@ -1,0 +1,12 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Mandala-specific customizations */
+:root {
+  --mandala-dark: #0c0d12;
+  --mandala-darker: #1a1b1f;
+  --mandala-accent: #00d4aa;
+  --mandala-border: #30363d;
+  --mandala-surface: #212427;
+}
