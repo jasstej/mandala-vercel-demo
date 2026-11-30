@@ -1,11 +1,10 @@
 {
   "framework": "nextjs",
   "buildCommand": "next build",
-  "routes": {
-    "/api/(.*)": "/api/$1",
-    "/": "/",
-    "/mandala*": "/mandala"
-  },
+  "routes": [
+    { "src": "/api/(.*)", "dest": "/api/$1" },
+    { "src": "/", "dest": "/" }
+  ],
   "env": {
     "NODE_ENV": "production"
   }
