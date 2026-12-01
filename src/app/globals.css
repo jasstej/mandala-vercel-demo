@@ -2,11 +2,89 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Mandala-specific customizations */
 :root {
-  --mandala-dark: #0c0d12;
-  --mandala-darker: #1a1b1f;
-  --mandala-accent: #00d4aa;
-  --mandala-border: #30363d;
-  --mandala-surface: #212427;
+  --bg: #07090e;
+  --surface: #11151d;
+  --surface-2: #171c26;
+  --border: #222a38;
+  --accent: #00d4aa;
+  --accent-dim: #009e80;
+  --text: #e8edf5;
+  --text-muted: #8b96a8;
+  --danger: #ff5c7a;
+  --warn: #ffb454;
+  --info: #5b8cff;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(0, 212, 170, 0.08), transparent),
+    radial-gradient(ellipse 60% 40% at 90% 90%, rgba(91, 140, 255, 0.05), transparent);
+}
+
+::selection { background: rgba(0, 212, 170, 0.3); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #344052; }
+
+@layer components {
+  .card {
+    @apply rounded-xl border p-5;
+    background: var(--surface);
+    border-color: var(--border);
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #04120e;
+  }
+  .btn-primary:hover { background: #33e6c0; }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .btn-ghost:hover { border-color: var(--accent-dim); color: var(--text); }
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium;
+  }
+  .mono { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.85); }
+}
+@keyframes flow {
+  0% { stroke-dashoffset: 24; }
+  100% { stroke-dashoffset: 0; }
+}
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-flow { animation: flow 1.2s linear infinite; }
+.animate-fade-in { animation: fade-in 0.35s ease-out both; }
+.pulse-dot { animation: pulse-dot 2s ease-in-out infinite; }
+
+.grid-bg {
+  background-image:
+    linear-gradient(rgba(34, 42, 56, 0.4) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 42, 56, 0.4) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
