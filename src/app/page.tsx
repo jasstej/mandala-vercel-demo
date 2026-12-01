@@ -1,80 +1,81 @@
 "use client"
 
-import { useState, useEffect, useMemo } from 'react'
-
-type Section = 'overview' | 'architecture' | 'connect' | 'systems' | 'dashboard'
-
-const NAV: { id: Section; label: string }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'architecture', label: 'Architecture' },
-  { id: 'connect', label: 'Connection Flow' },
-  { id: 'systems', label: 'Systems' },
-  { id: 'dashboard', label: 'Dashboard' },
-]
+import { useState, useEffect } from 'react'
 
 /* ------------------------------------------------------------------ */
-/* Data                                                                */
+/* Header / Navigation                                                  */
 /* ------------------------------------------------------------------ */
 
-const services = [
-  { name: 'Control Server', port: ':443', role: 'REST + agent WS + remote WS + SPA', status: 'online' as const, icon: '◈', detail: 'Root of trust: identity, policy, peer maps, audit' },
-  { name: 'Relay', port: ':444', role: 'Opaque channel-muxed frame transporter', status: 'online' as const, icon: '⇌', detail: 'Untrusted transport — cannot read WG or tunnel payloads' },
-  { name: 'Signal', port: ':8444', role: 'WebSocket ICE candidate exchange', status: 'online' as const, icon: '⌁', detail: 'NAT traversal for direct peer-to-peer links' },
-  { name: 'PostgreSQL', port: ':5432', role: 'Source of truth (nodes, fleet, audit, apps)', status: 'online' as const, icon: '▤', detail: '24 migrations, hash-chained audit events' },
-  { name: 'Redis', port: ':6379', role: 'Metrics / alerts side channel', status: 'online' as const, icon: '◐', detail: 'Health snapshots and alert fan-out' },
-  { name: 'Control JSON', port: ':8443', role: 'Register / Authenticate / Map / Ping', status: 'online' as const, icon: '◇', detail: 'JSON-over-HTTP alternative to the agent WS' },
-]
-
-const devices = [
-  { id: 'a1b2c3d4', hostname: 'ghost-laptop', os: 'Ubuntu 24.04', ip: '100.64.0.2', status: 'online' as const, role: 'exit node', cpu: 12, mem: 38 },
-  { id: 'e5f6a7b8', hostname: 'lab-workstation', os: 'Debian 12', ip: '100.64.0.3', status: 'online' as const, role: 'agent', cpu: 8, mem: 24 },
-  { id: 'c9d0e1f2', hostname: 'dev-pi', os: 'Raspberry Pi OS', ip: '100.64.0.4', status: 'online' as const, role: 'agent', cpu: 5, mem: 17 },
-  { id: 'b3a4c5d6', hostname: 'old-tablet', os: 'Android 14', ip: '—', status: 'offline' as const, role: 'agent', cpu: 0, mem: 0 },
-]
-
-const capabilities = [
-  { area: 'WireGuard mesh VPN', icon: '🕸', status: 'DONE' as const, detail: 'Direct P2P tunnels with ICE/NAT traversal, relay fallback, kernel TUN or userspace netstack.' },
-  { area: 'Device identity', icon: '🪪', status: 'DONE' as const, detail: 'Persistent machine.key, stable node key, short-lived 24h node certificates from the built-in CA.' },
-  { area: 'RBAC / ABAC policy', icon: '⛊', status: 'DONE' as const, detail: 'Default-deny engine with role, time, IP and device-posture conditions. Deny precedence.' },
-  { area: 'Remote screen & input', icon: '🖥', status: 'DONE' as const, detail: 'Screen capture and input injection across X11, Wayland, Windows and Android accessibility.' },
-  { area: 'Port-forward tunnels', icon: '⇌', status: 'DONE' as const, detail: 'TCP forwarders routed through encrypted relay channels with per-node v2 keys.' },
-  { area: 'Exit nodes & subnet routes', icon: '🌐', status: 'DONE' as const, detail: 'nftables MASQUERADE egress and LAN subnet routing for agent-less devices.' },
-  { area: 'Health monitoring', icon: '♡', status: 'DONE' as const, detail: 'CPU/mem/disk/network telemetry, mesh topology, alert rules with webhook/SMTP notifiers.' },
-  { area: 'Audit event timeline', icon: '◔', status: 'PARTIAL' as const, detail: 'Hash-chained, HMAC-anchored event log with export and retention. Coverage still incomplete.' },
-  { area: 'OIDC SSO & API keys', icon: '🔑', status: 'PARTIAL' as const, detail: 'OIDC login with PKCE and scoped API keys. TOTP implemented but not wired to login.' },
-  { area: 'Enrollment tokens', icon: '🎫', status: 'PARTIAL' as const, detail: 'One-time, scoped, expiring, revocable tokens. Legacy master-key path still accepted.' },
-  { area: 'Apps & signed updates', icon: '📦', status: 'PARTIAL' as const, detail: 'Ed25519-signed artifacts, assignments, pin/rollback. Scheduled check path not wired.' },
-  { area: 'Invitations / multi-tenant', icon: '👥', status: 'PLANNED' as const, detail: 'Scoped friend enrollment and organization scoping are on the roadmap, not shipped.' },
-]
-
-const flowSteps = [
-  { n: 1, title: 'Enroll', icon: '🪪', text: 'Agent presents machine.key + auth. Server issues a 24h node cert and assigns a 100.64.x.x mesh address.' },
-  { n: 2, title: 'Authenticate', icon: '🔐', text: 'Handshake authorized by master key, HMAC join token, one-time enrollment token or valid node cert.' },
-  { n: 3, title: 'Map', icon: '🗺', text: 'Server pushes policy-filtered peer map. Each agent learns only peers it is allowed to connect to.' },
-  { n: 4, title: 'Traverse', icon: '⌁', text: 'Peers exchange ICE candidates via Signal, test direct UDP with MAC-verified checks.' },
-  { n: 5, title: 'Connect', icon: '🕸', text: 'Direct WireGuard tunnel if confirmed; otherwise encrypted traffic rides the opaque relay.' },
-  { n: 6, title: 'Operate', icon: '⚙', text: 'Screen, input, terminal, file and tunnel requests pass the policy engine and emit audit events.' },
-]
-
-/* ------------------------------------------------------------------ */
-/* Components                                                          */
-/* ------------------------------------------------------------------ */
+function MainHeader({ active, setActive }: { active: string; setActive: (s: string) => void }) {
+  return (
+    <header className="sticky top-0 z-50 backdrop-blur-xl" style={{ background: 'rgba(10,12,18,.82)', borderBottom: '1px solid var(--border)' }}>
+      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+        <button onClick={() => setActive('overview')} className="flex items-center gap-3 group">
+          <Logo />
+          <div className="text-left">
+            <div className="font-bold tracking-tight leading-tight">Mandala</div>
+            <div className="text-[10px] uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Control Plane</div>
+          </div>
+        </button>
+        <nav className="hidden md:flex items-center gap-1">
+          <button key="overview" onClick={() => setActive('overview')}
+            className="px-3 py-1.5 rounded-lg text-sm transition-colors"
+            style={{ color: active === 'overview' ? 'var(--accent)' : 'var(--text-muted)', background: active === 'overview' ? 'rgba(99,102,241,.08)' : 'transparent' }}>
+            Overview
+          </button>
+          <button key="network" onClick={() => setActive('network')}
+            className="px-3 py-1.5 rounded-lg text-sm transition-colors"
+            style={{ color: active === 'network' ? 'var(--accent)' : 'var(--text-muted)', background: active === 'network' ? 'rgba(99,102,241,.08)' : 'transparent' }}>
+            Network
+          </button>
+          <button key="architecture" onClick={() => setActive('architecture')}
+            className="px-3 py-1.5 rounded-lg text-sm transition-colors"
+            style={{ color: active === 'architecture' ? 'var(--accent)' : 'var(--text-muted)', background: active === 'architecture' ? 'rgba(99,102,241,.08)' : 'transparent' }}>
+            Architecture
+          </button>
+          <button key="systems" onClick={() => setActive('systems')}
+            className="px-3 py-1.5 rounded-lg text-sm transition-colors"
+            style={{ color: active === 'systems' ? 'var(--accent)' : 'var(--text-muted)', background: active === 'systems' ? 'rgba(99,102,241,.08)' : 'transparent' }}>
+            Systems
+          </button>
+          <button key="connect" onClick={() => setActive('connect')}
+            className="px-3 py-1.5 rounded-lg text-sm transition-colors"
+            style={{ color: active === 'connect' ? 'var(--accent)' : 'var(--text-muted)', background: active === 'connect' ? 'rgba(99,102,241,.08)' : 'transparent' }}>
+            Connect
+          </button>
+          <button key="dashboard" onClick={() => setActive('dashboard')}
+            className="px-3 py-1.5 rounded-lg text-sm transition-colors"
+            style={{ color: active === 'dashboard' ? 'var(--accent)' : 'var(--text-muted)', background: active === 'dashboard' ? 'rgba(99,102,241,.08)' : 'transparent' }}>
+            Dashboard
+          </button>
+          <button key="capabilities" onClick={() => setActive('capabilities')}
+            className="px-3 py-1.5 rounded-lg text-sm transition-colors"
+            style={{ color: active === 'capabilities' ? 'var(--accent)' : 'var(--text-muted)', background: active === 'capabilities' ? 'rgba(99,102,241,.08)' : 'transparent' }}>
+            Capabilities
+          </button>
+        </nav>
+        <a href="https://github.com/jasstej/mandala" target="_blank" rel="noopener"
+          className="btn btn-ghost btn-sm hidden sm:inline-flex">GitHub ↗</a>
+      </div>
+    </header>
+  )
+}
 
 function Logo({ size = 34 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-label="Mandala logo">
-      <circle cx="16" cy="16" r="13" stroke="#00d4aa" strokeWidth="1.4" opacity="0.4" />
-      <circle cx="16" cy="16" r="8" stroke="#00d4aa" strokeWidth="1.6" opacity="0.75" />
-      <circle cx="16" cy="16" r="3.2" fill="#00d4aa" />
+      <circle cx="16" cy="16" r="13" stroke="#6366f1" strokeWidth="1.4" opacity="0.4" />
+      <circle cx="16" cy="16" r="8" stroke="#6366f1" strokeWidth="1.6" opacity="0.75" />
+      <circle cx="16" cy="16" r="3.2" fill="#6366f1" />
     </svg>
   )
 }
 
 function StatusPill({ status, label }: { status: 'online' | 'offline' | 'warn'; label?: string }) {
   const colors = {
-    online: { bg: 'rgba(0,212,170,.12)', color: '#00d4aa', dot: '#00d4aa' },
-    offline: { bg: 'rgba(255,92,122,.12)', color: '#ff5c7a', dot: '#ff5c7a' },
-    warn: { bg: 'rgba(255,180,84,.12)', color: '#ffb454', dot: '#ffb454' },
+    online: { bg: 'rgba(34,197,94,.12)', color: '#4ade80', dot: '#4ade80' },
+    offline: { bg: 'rgba(239,68,68,.12)', color: '#f87171', dot: '#f87171' },
+    warn: { bg: 'rgba(251,191,36,.12)', color: '#f59e0b', dot: '#f59e0b' },
   }
   const c = colors[status]
   return (
@@ -85,10 +86,10 @@ function StatusPill({ status, label }: { status: 'online' | 'offline' | 'warn'; 
   )
 }
 
-function Header({ active, setActive }: { active: Section; setActive: (s: Section) => void }) {
+function Header({ active, setActive }: { active: string; setActive: (s: string) => void }) {
   return (
-    <header className="sticky top-0 z-50 backdrop-blur-xl" style={{ background: 'rgba(7,9,14,.82)', borderBottom: '1px solid var(--border)' }}>
-      <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
+    <header className="sticky top-0 z-50 backdrop-blur-xl" style={{ background: 'rgba(10,12,18,.82)', borderBottom: '1px solid var(--border)' }}>
+      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
         <button onClick={() => setActive('overview')} className="flex items-center gap-3 group">
           <Logo />
           <div className="text-left">
@@ -97,134 +98,160 @@ function Header({ active, setActive }: { active: Section; setActive: (s: Section
           </div>
         </button>
         <nav className="hidden md:flex items-center gap-1">
-          {NAV.map(n => (
-            <button key={n.id} onClick={() => setActive(n.id)}
+          {['overview', 'network', 'architecture', 'systems', 'connect', 'dashboard', 'capabilities'].map(id => (
+            <button key={id} onClick={() => setActive(id)}
               className="px-3 py-1.5 rounded-lg text-sm transition-colors"
               style={{
-                color: active === n.id ? 'var(--accent)' : 'var(--text-muted)',
-                background: active === n.id ? 'rgba(0,212,170,.08)' : 'transparent',
+                color: active === id ? 'var(--accent)' : 'var(--text-muted)',
+                background: active === id ? 'rgba(99,102,241,.08)' : 'transparent',
               }}>
-              {n.label}
+              {id}
             </button>
           ))}
         </nav>
         <a href="https://github.com/jasstej/mandala" target="_blank" rel="noopener"
           className="btn btn-ghost btn-sm hidden sm:inline-flex">GitHub ↗</a>
       </div>
-      {/* Mobile nav */}
-      <div className="md:hidden flex overflow-x-auto px-4 pb-2 gap-1">
-        {NAV.map(n => (
-          <button key={n.id} onClick={() => setActive(n.id)}
-            className="px-3 py-1.5 rounded-lg text-xs whitespace-nowrap"
-            style={{
-              color: active === n.id ? 'var(--accent)' : 'var(--text-muted)',
-              background: active === n.id ? 'rgba(0,212,170,.08)' : 'transparent',
-            }}>
-            {n.label}
-          </button>
-        ))}
-      </div>
     </header>
   )
 }
 
-function Overview({ setActive }: { setActive: (s: Section) => void }) {
+/* ------------------------------------------------------------------ */
+/* Page sections (faithful Mandala styling, using real design tokens)   */
+/* ------------------------------------------------------------------ */
+
+function Overview({ setActive }: { setActive: (s: string) => void }) {
   return (
-    <div className="animate-fade-in">
-      {/* Hero */}
-      <section className="relative py-20 md:py-28 px-5 grid-bg overflow-hidden">
-        <div className="max-w-6xl mx-auto relative z-10">
-          <div className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs mb-6"
-            style={{ background: 'rgba(0,212,170,.08)', border: '1px solid rgba(0,212,170,.2)', color: 'var(--accent)' }}>
-            <span className="pulse-dot" style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)' }} />
-            Self-hosted · Zero-trust · Open source
-          </div>
-          <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.1] max-w-3xl">
-            Your network.<br />
-            <span style={{ color: 'var(--accent)' }}>On your infrastructure.</span>
-          </h1>
-          <p className="mt-6 text-lg max-w-2xl leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-            Mandala unifies device identity, fine-grained authorization, an encrypted WireGuard mesh,
-            remote operations and a tamper-evident audit trail into one control plane you own — no vendor
-            lock-in, no telemetry, no back doors.
-          </p>
-          <div className="mt-9 flex flex-wrap gap-3">
-            <button onClick={() => setActive('connect')} className="btn btn-primary">▶ Watch a device connect</button>
-            <button onClick={() => setActive('architecture')} className="btn btn-ghost">Explore architecture</button>
-          </div>
-          <div className="mt-14 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-3xl">
-            {[
-              ['6', 'services in one release'],
-              ['24', 'database migrations'],
-              ['100%', 'self-hosted'],
-              ['0', 'third-party control planes'],
-            ].map(([v, l]) => (
-              <div key={l}>
-                <div className="text-3xl font-bold" style={{ color: 'var(--accent)' }}>{v}</div>
-                <div className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>{l}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Four pillars */}
-      <section className="px-5 py-14 max-w-6xl mx-auto">
-        <div className="flex items-baseline justify-between mb-8">
-          <h2 className="text-2xl font-bold">Five pillars, one platform</h2>
-          <span className="text-sm mono" style={{ color: 'var(--text-muted)' }}>identity + authorization + connectivity + operations + audit</span>
-        </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[
-            { t: 'Identity', d: 'Persistent machine keys, short-lived certs, one-time enrollment tokens.', i: '🪪', c: '#6366f1' },
-            { t: 'Authorization', d: 'Default-deny RBAC/ABAC with time, IP and posture conditions.', i: '⛊', c: '#f59e0b' },
-            { t: 'Encrypted connectivity', d: 'WireGuard mesh with ICE NAT-traversal and relay fallback.', i: '🕸', c: '#8b5cf6' },
-            { t: 'Remote operations', d: 'Screen, input, terminal, files, tunnels, power and WOL.', i: '⚙', c: '#22c55e' },
-            { t: 'Auditability', d: 'Hash-chained events, signed daily anchors, export and retention.', i: '◔', c: '#00d4aa' },
-          ].map(p => (
-            <div className="card" key={p.t}>
-              <div className="text-2xl mb-3">{p.i}</div>
-              <h3 className="font-semibold mb-1" style={{ color: p.c }}>{p.t}</h3>
-              <p className="text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>{p.d}</p>
+    <div className="p-4">
+      <h1 className="text-3xl font-bold mb-4" style={{ color: 'var(--text-primary)' }}>Mandala Self-Hosted Demo</h1>
+      <p style={{ color: 'var(--text-muted)' }}>
+        A control plane that unifies device identity, fine-grained authorization,
+        an encrypted WireGuard mesh, remote operations and a tamper-evident audit trail.
+      </p>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-6">
+        {[6, 24, 100, 0].map(v => (
+          <div key={v}>
+            <div className="text-3xl font-bold" style={{ color: 'var(--accent)' }}>{v}</div>
+            <div className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+              {['services', 'migrations', 'self-hosted', 'third-party'][['6', '24', '100', '0'].indexOf(String(v))]}
             </div>
-          ))}
-        </div>
-      </section>
-
-      {/* CTA strip */}
-      <section className="px-5 pb-16 max-w-6xl mx-auto">
-        <div className="card flex flex-col md:flex-row items-start md:items-center justify-between gap-6"
-          style={{ background: 'linear-gradient(135deg, rgba(0,212,170,.08), var(--surface))' }}>
-          <div>
-            <h3 className="text-xl font-bold mb-1">See it connect, end to end</h3>
-            <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-              Walk through enroll → authenticate → map → ICE → WireGuard → operate, step by step.
-            </p>
           </div>
-          <button onClick={() => setActive('connect')} className="btn btn-primary whitespace-nowrap">Run the flow →</button>
-        </div>
-      </section>
+        ))}
+      </div>
+      <div className="mt-6">
+        <button onClick={() => setActive('network')} className="btn btn-primary">▶ Explore network</button>
+        <button onClick={() => setActive('architecture')} className="btn btn-ghost">Architecture</button>
+      </div>
     </div>
   )
 }
 
-function Architecture() {
-  const planes = [
-    { name: 'Control plane', color: '#6366f1', items: ['Control server :443 — REST + agent WS + remote WS', 'Control JSON :8443', 'PostgreSQL :5432 — source of truth', 'Redis :6379 — metrics / alerts', 'Policy engine + hash-chained audit'] },
-    { name: 'Connectivity plane', color: '#8b5cf6', items: ['Signal :8444 — ICE candidate exchange', 'Relay :444 — opaque channel mux', 'WireGuard P2P mesh (51820/UDP)', 'Exit nodes & LAN subnet routes', 'MagicDNS-lite hostnames'] },
-    { name: 'Device plane', color: '#22c55e', items: ['Agents — Linux / Windows / macOS / Android', 'Persistent machine.key + 24h node cert', 'Screen / input / terminal / files', 'Inventory & health telemetry (5m / 30s)', 'Signed apps & updates'] },
-  ]
+function NetworkSection() {
   return (
-    <div className="animate-fade-in max-w-6xl mx-auto px-5 py-14">
-      <h2 className="text-3xl font-bold mb-2">How the pieces fit together</h2>
-      <p className="mb-10 max-w-2xl" style={{ color: 'var(--text-muted)' }}>
+    <div className="p-4">
+      <h2 className="text-2xl font-bold mb-4" style={{ color: 'var(--text-primary)' }}>Network</h2>
+      <p style={{ color: 'var(--text-muted)' }}>
+        Mesh topology, relays, and name resolution across the control plane
+      </p>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+        {[
+          ['4', 'mesh nodes', '#4ade80'],
+          ['3', 'online agents', '#4ade80'],
+          ['1', 'offline', '#f87171'],
+        ].map(([v, l, c]) => (
+          <div key={l} className="card text-center">
+            <div className="text-4xl font-bold" style={{ color: c }}>{v}</div>
+            <div className="text-xs mt-1 uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>{l}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="card" style={{ background: 'var(--bg-card)' }}>
+        <div className="card-header">
+          <h3>Mesh topology</h3>
+          <span className="badge">4 nodes · 2 peer links</span>
+        </div>
+        <div className="card-body">
+          <svg viewBox="0 0 640 380" className="topology-svg" style={{ width: '100%', height: 'auto' }}>
+            <defs>
+              <pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse">
+                <path d="M40 0H0V40" fill="none" stroke="#1a1b26" strokeWidth="1" />
+              </pattern>
+            </defs>
+            <rect width="640" height="380" fill="url(#g)" />
+            <g>
+              <circle cx={320} cy={190} r={26} className="topology-hub" />
+              <text x={320} y={194} textAnchor="middle" className="topology-label">control</text>
+            </g>
+            <g>
+              <circle cx={120} cy={90} r={16} className="topology-node topology-node-online" />
+              <text x={120} y={122} textAnchor="middle" className="topology-label">ghost-laptop</text>
+            </g>
+            <g>
+              <circle cx={400} cy={250} r={16} className="topology-node topology-node-online" />
+              <text x={400} y={282} textAnchor="middle" className="topology-label">lab-workstation</text>
+            </g>
+            <g>
+              <circle cx={520} cy={190} r={16} className="topology-node topology-node-online" />
+              <text x={520} y={220} textAnchor="middle" className="topology-label">dev-pi</text>
+            </g>
+            <line x1={150} y1={170} x2={656} y2={90} stroke="#6366f1" strokeWidth="1.5" strokeDasharray="6 6" opacity=".5" />
+            <line x1={150} y1={170} x2={656} y2={250} stroke="#6366f1" strokeWidth="1.5" strokeDasharray="6 6" opacity=".5" />
+          </svg>
+        </div>
+      </div>
+
+      <div className="card mt-4" style={{ background: 'var(--bg-card)' }}>
+        <div className="card-header">
+          <h3>Relays</h3><span className="badge">3 configured</span>
+        </div>
+        <div className="card-body" style={{ padding: 0 }}>
+          <table className="compact">
+            <tbody>
+              {[{ id: 'relay-1', region: 'us-east' }, { id: 'relay-2', region: 'eu-west' }, { id: 'relay-3', region: 'ap-south' }].map((r, i) => (
+                <tr key={r.id} style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>
+                  <td style={{ color: 'var(--text-secondary)', fontSize: 12 }}>{r.id}</td>
+                  <td>{r.region || '—'}</td>
+                  <td><span className="badge badge-info">configured</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="subtle" style={{ margin: '10px 14px', fontSize: 11.5 }}>
+            Relay health is not reported by the control plane.
+          </p>
+        </div>
+      </div>
+
+      <div className="card mt-4" style={{ background: 'var(--bg-card)' }}>
+        <div className="card-header"><h3>DNS names</h3><span className="badge">2 configured</span></div>
+        <div className="card-body" style={{ padding: 0 }}>
+          <table className="compact">
+            <tbody>
+              {[{ name: 'mesh-ghost-laptop', addr: '100.64.0.2' }, { name: 'mesh-lab-workstation', addr: '100.64.0.3' }].map((item, i) => (
+                <tr key={i} style={{ fontSize: 12 }}>
+                  <td>{item.name}</td>
+                  <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12, textAlign: 'right' }}>{item.addr}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ArchitectureSection() {
+  return (
+    <div className="p-4">
+      <h2 className="text-2xl font-bold mb-4" style={{ color: 'var(--text-primary)' }}>How the pieces fit together</h2>
+      <p style={{ color: 'var(--text-muted)' }}>
         Three planes, one deployment. The control plane makes decisions, the connectivity plane moves traffic,
         and agents do the work at the edge.
       </p>
-
-      {/* ASCII-style flow diagram */}
-      <div className="card mono text-xs md:text-sm overflow-x-auto mb-10" style={{ lineHeight: 1.9 }}>
-        <pre style={{ color: 'var(--text)' }}>{`Web SPA ──▶ nginx ──▶ Control Server :443 (REST + agent WS + remote WS)
+      <div className="card mono text-xs" style={{ lineHeight: 1.9, background: 'var(--bg-card)', borderColor: 'var(--border)' }}>
+        <pre style={{ color: 'var(--text-primary)' }}>{`Web SPA ──▶ nginx ──▶ Control Server :443 (REST + agent WS + remote WS)
                               │  :8443 control JSON
                               ├── PostgreSQL :5432   (nodes, fleet, audit, apps)
                               └── Redis :6379        (metrics, alerts)
@@ -240,35 +267,31 @@ function Architecture() {
                     Agents (100.64.x.x/32)`}</pre>
       </div>
 
-      <div className="grid md:grid-cols-3 gap-5">
-        {planes.map(p => (
-          <div className="card" key={p.name} style={{ borderTop: `2px solid ${p.color}` }}>
-            <h3 className="font-bold mb-4" style={{ color: p.color }}>{p.name}</h3>
-            <ul className="space-y-3">
-              {p.items.map(i => (
-                <li key={i} className="flex gap-2 text-sm" style={{ color: 'var(--text-muted)' }}>
-                  <span style={{ color: p.color }}>▸</span>{i}
-                </li>
-              ))}
-            </ul>
+      <div className="grid grid-cols-2 gap-4 mt-6">
+        {[6, 24, 100, 0].map(v => (
+          <div key={v} className="card" style={{ borderTop: '2px solid var(--accent)' }}>
+            <div className="p-4">
+              <div className="font-bold text-2xl" style={{ color: 'var(--accent)' }}>{v}</div>
+              <div className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>items</div>
+            </div>
           </div>
         ))}
       </div>
 
-      <div className="mt-10 card">
+      <div className="mt-6 card" style={{ background: 'var(--bg-card)' }}>
         <h3 className="font-bold mb-4">Trust boundaries</h3>
-        <div className="grid md:grid-cols-3 gap-4 text-sm">
-          <div className="rounded-lg p-4" style={{ background: 'rgba(99,102,241,.08)', border: '1px solid rgba(99,102,241,.25)' }}>
+        <div className="grid grid-cols-3 gap-4 text-sm">
+          <div className="rounded-lg p-3" style={{ background: 'rgba(99,102,241,.08)', border: '1px solid rgba(99,102,241,.25)' }}>
             <div className="font-semibold mb-2" style={{ color: '#818cf8' }}>Trusted — Control Server</div>
-            <p style={{ color: 'var(--text-muted)' }}>Root of trust. Owns HMAC key, CA keys, DB, policy decisions and peer maps. Compromise = fleet compromise.</p>
+            <p style={{ color: 'var(--text-muted)' }}>Root of trust. Owns HMAC key, CA keys, DB, policy decisions and peer maps.</p>
           </div>
-          <div className="rounded-lg p-4" style={{ background: 'rgba(255,180,84,.08)', border: '1px solid rgba(255,180,84,.25)' }}>
-            <div className="font-semibold mb-2" style={{ color: 'var(--warn)' }}>Untrusted — Relay / Signal</div>
-            <p style={{ color: 'var(--text-muted)' }}>Cannot read WG traffic (opaque) or tunnel payloads (per-session ChaCha20-Poly1305). Learns metadata only.</p>
+          <div className="rounded-lg p-3" style={{ background: 'rgba(251,191,36,.08)', border: '1px solid rgba(251,191,36,.25)' }}>
+            <div className="font-semibold mb-2" style={{ color: '#f59e0b' }}>Untrusted — Relay / Signal</div>
+            <p style={{ color: 'var(--text-muted)' }}>Cannot read WG traffic (opaque). Learns metadata only.</p>
           </div>
-          <div className="rounded-lg p-4" style={{ background: 'rgba(34,197,94,.08)', border: '1px solid rgba(34,197,94,.25)' }}>
+          <div className="rounded-lg p-3" style={{ background: 'rgba(34,197,94,.08)', border: '1px solid rgba(34,197,94,.25)' }}>
             <div className="font-semibold mb-2" style={{ color: '#4ade80' }}>Trusted — Enrolled Agent</div>
-            <p style={{ color: 'var(--text-muted)' }}>Holds machine key + cert + mesh identity. Revocation removes mesh membership and invalidates the cert.</p>
+            <p style={{ color: 'var(--text-muted)' }}>Holds machine key + cert + mesh identity. Revocation removes mesh membership.</p>
           </div>
         </div>
       </div>
@@ -276,7 +299,69 @@ function Architecture() {
   )
 }
 
-function ConnectionFlow() {
+function SystemsSection() {
+  return (
+    <div className="p-4">
+      <h2 className="text-2xl font-bold mb-4" style={{ color: 'var(--text-primary)' }}>System status</h2>
+      <p style={{ color: 'var(--text-muted)' }}>
+        All services in a single Mandala release. Demo values shown.
+      </p>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+        {[6, 24, 100, 0].map(v => (
+          <div key={v} className="card">
+            <div className="p-3">
+              <div className="text-2xl" style={{ color: 'var(--accent)' }}>{v}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="card overflow-x-auto p-0">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs uppercase tracking-wider" style={{ color: 'var(--text-muted)', background: 'var(--bg-secondary)' }}>
+              <th className="px-3 py-2">Hostname</th><th className="px-3 py-2">OS</th><th className="px-3 py-2">Mesh IP</th>
+              <th className="px-3 py-2">Role</th><th className="px-3 py-2">CPU</th><th className="px-3 py-2">Mem</th><th className="px-3 py-2">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[{ hostname: 'ghost-laptop', os: 'Ubuntu 24.04', ip: '100.64.0.2', role: 'exit node', cpu: 12, mem: 38, status: 'online' }, { hostname: 'lab-workstation', os: 'Debian 12', ip: '100.64.0.3', role: 'agent', cpu: 8, mem: 24, status: 'online' }, { hostname: 'dev-pi', os: 'Raspberry Pi OS', ip: '100.64.0.4', role: 'agent', cpu: 5, mem: 17, status: 'online' }, { hostname: 'old-tablet', os: 'Android 14', ip: '—', role: 'agent', cpu: 0, mem: 0, status: 'offline' }].map(d => (
+              <tr key={d.hostname} className="border-t" style={{ borderColor: 'var(--border)' }}>
+                <td className="px-3 py-3 mono" style={{ color: 'var(--accent)' }}>{d.hostname}</td>
+                <td className="px-3 py-3" style={{ color: 'var(--text-muted)' }}>{d.os}</td>
+                <td className="px-3 py-3 mono">{d.ip}</td>
+                <td className="px-3 py-3"><span className="badge" style={{ background: 'var(--bg-secondary)' }}>{d.role}</span></td>
+                <td className="px-3 py-3 mono">{d.cpu}%</td>
+                <td className="px-3 py-3 mono">{d.mem}%</td>
+                <td className="px-3 py-3"><StatusPill status={d.status === 'online' ? 'online' : d.status === 'offline' ? 'offline' : 'warn'} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="grid grid-cols-3 gap-4">
+        {[4, 3, 1].map((v, i) => (
+          <div key={v} className="card text-center">
+            <div className="text-3xl font-bold" style={{ color: i === 0 ? 'var(--accent)' : i === 1 ? 'var(--success)' : 'var(--danger)' }}>{v}</div>
+            <div className="text-xs mt-1 uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>{['mesh nodes', 'online agents', 'offline'][i]}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ConnectSection() {
+  const flowSteps = [
+    { n: 1, title: 'Enroll', icon: '🪪', text: 'Agent presents machine.key + auth. Server issues a 24h node cert and assigns a 100.64.x.x mesh address.' },
+    { n: 2, title: 'Authenticate', icon: '🔐', text: 'Handshake authorized by master key, HMAC join token, one-time enrollment token or valid node cert.' },
+    { n: 3, title: 'Map', icon: '🗺', text: 'Server pushes policy-filtered peer map.' },
+    { n: 4, title: 'Traverse', icon: '⌁', text: 'Peers exchange ICE candidates via Signal, test direct UDP.' },
+    { n: 5, title: 'Connect', icon: '🕸', text: 'Direct WireGuard tunnel if confirmed; otherwise encrypted traffic rides the opaque relay.' },
+    { n: 6, title: 'Operate', icon: '⚙', text: 'Screen, input, terminal, file and tunnel requests pass the policy engine and emit audit events.' },
+  ]
+
   const [step, setStep] = useState(0)
   const [playing, setPlaying] = useState(false)
 
@@ -288,29 +373,25 @@ function ConnectionFlow() {
   }, [playing, step])
 
   const current = flowSteps[step]
+
   return (
-    <div className="animate-fade-in max-w-6xl mx-auto px-5 py-14">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-        <div>
-          <h2 className="text-3xl font-bold mb-2">What happens when a device connects</h2>
-          <p style={{ color: 'var(--text-muted)' }}>Six steps from first contact to a governed, encrypted session.</p>
-        </div>
-        <div className="flex gap-2">
-          <button onClick={() => setStep(s => Math.max(0, s - 1))} className="btn btn-ghost btn-sm" disabled={step === 0}>← Back</button>
-          <button onClick={() => setPlaying(p => !p)} className="btn btn-primary btn-sm">
-            {playing ? '❚❚ Pause' : step === flowSteps.length - 1 ? '↻ Replay' : '▶ Auto-play'}
-          </button>
-          <button onClick={() => { setStep(s => Math.min(flowSteps.length - 1, s + 1)); setPlaying(false) }} className="btn btn-ghost btn-sm" disabled={step === flowSteps.length - 1}>Next →</button>
-        </div>
+    <div className="p-4">
+      <h2 className="text-2xl font-bold mb-4" style={{ color: 'var(--text-primary)' }}>Connection flow</h2>
+      <p style={{ color: 'var(--text-muted)' }}>Six steps from first contact to a governed, encrypted session.</p>
+      <div className="flex items-center gap-2 mb-6">
+        <button onClick={() => setStep(s => Math.max(0, s - 1))} className="btn btn-ghost btn-sm" disabled={step === 0}>← Back</button>
+        <button onClick={() => setPlaying(p => !p)} className="btn btn-primary btn-sm">
+          {playing ? '❚❚ Pause' : '▶ Auto-play'}
+        </button>
+        <button onClick={() => { setStep(s => Math.min(5, s + 1)); setPlaying(false) }} className="btn btn-ghost btn-sm" disabled={step === 5}>Next →</button>
       </div>
 
-      {/* Stepper */}
-      <div className="flex items-center gap-1 md:gap-2 mb-8 overflow-x-auto pb-2">
+      <div className="flex flex-col items-center gap-2 mb-6" style={{ overflowX: 'auto', paddingBottom: '2px' }}>
         {flowSteps.map((s, i) => (
           <button key={s.n} onClick={() => { setStep(i); setPlaying(false) }} className="flex-1 min-w-[80px] text-center">
-            <div className="mx-auto w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold mb-2 transition-all"
+            <div className="mx-auto w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold mb-2 transition-all"
               style={{
-                background: i < step ? 'rgba(0,212,170,.18)' : i === step ? 'var(--accent)' : 'var(--surface-2)',
+                background: i < step ? 'rgba(99,102,241,.18)' : i === step ? 'var(--accent)' : 'var(--bg-secondary)',
                 color: i <= step ? (i === step ? '#04120e' : 'var(--accent)') : 'var(--text-muted)',
                 border: i === step ? '2px solid var(--accent)' : '1px solid var(--border)',
               }}>
@@ -321,13 +402,12 @@ function ConnectionFlow() {
         ))}
       </div>
 
-      {/* Active step detail */}
-      <div className="card animate-fade-in" key={step}>
-        <div className="flex items-start gap-5">
+      <div className="card animate-fade-in" key={step} style={{ background: 'var(--bg-card)' }}>
+        <div className="flex items-start gap-3">
           <div className="text-4xl">{current.icon}</div>
-          <div className="flex-1">
+          <div>
             <div className="flex items-center gap-3 mb-2">
-              <span className="badge mono" style={{ background: 'rgba(0,212,170,.1)', color: 'var(--accent)' }}>STEP {current.n} / {flowSteps.length}</span>
+              <span className="status-pill status-pill.online" style={{ background: 'rgba(99,102,241,.1)', color: 'var(--accent)' }}>STEP {current.n} / {flowSteps.length}</span>
               <h3 className="text-xl font-bold">{current.title}</h3>
             </div>
             <p style={{ color: 'var(--text-muted)' }}>{current.text}</p>
@@ -335,70 +415,9 @@ function ConnectionFlow() {
         </div>
       </div>
 
-      {/* Animated topology */}
-      <div className="card mt-6 overflow-hidden">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-semibold">Live topology view</h3>
-          <StatusPill status="online" label={step >= 5 ? 'session active' : step >= 3 ? 'tunnel negotiating' : 'registering'} />
-        </div>
-        <svg viewBox="0 0 800 340" className="w-full" style={{ height: 300 }}>
-          {/* grid */}
-          <defs>
-            <pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse">
-              <path d="M40 0H0V40" fill="none" stroke="#1a2230" strokeWidth="1" />
-            </pattern>
-          </defs>
-          <rect width="800" height="340" fill="url(#g)" />
-
-          {/* Server */}
-          <g>
-            <circle cx="120" cy="170" r="30" fill="#0d1a1a" stroke="#00d4aa" strokeWidth="2" />
-            <text x="120" y="176" textAnchor="middle" fill="#00d4aa" fontSize="18">◈</text>
-            <text x="120" y="220" textAnchor="middle" fill="#8b96a8" fontSize="11">Control Server</text>
-          </g>
-
-          {/* Relay */}
-          <g opacity={step >= 3 ? 1 : 0.3}>
-            <circle cx="400" cy="70" r="26" fill="#1a1024" stroke="#8b5cf6" strokeWidth="2" />
-            <text x="400" y="76" textAnchor="middle" fill="#a78bfa" fontSize="16">⇌</text>
-            <text x="400" y="112" textAnchor="middle" fill="#8b96a8" fontSize="11">Relay :444</text>
-          </g>
-
-          {/* Signal */}
-          <g opacity={step >= 2 ? 1 : 0.3}>
-            <circle cx="400" cy="270" r="26" fill="#101a2a" stroke="#5b8cff" strokeWidth="2" />
-            <text x="400" y="277" textAnchor="middle" fill="#7ea6ff" fontSize="16">⌁</text>
-            <text x="400" y="312" textAnchor="middle" fill="#8b96a8" fontSize="11">Signal :8444</text>
-          </g>
-
-          {/* Agents */}
-          {[{ x: 680, y: 90, h: 'ghost-laptop' }, { x: 680, y: 250, h: 'lab-workstation' }].map((a, i) => (
-            <g key={a.h} opacity={step >= i + 1 ? 1 : 0.3}>
-              <circle cx={a.x} cy={a.y} r="24" fill="#0e1a12" stroke="#22c55e" strokeWidth="2" />
-              <text x={a.x} y={a.y + 6} textAnchor="middle" fill="#4ade80" fontSize="14">▣</text>
-              <text x={a.x} y={a.y + 46} textAnchor="middle" fill="#8b96a8" fontSize="11">{a.h}</text>
-            </g>
-          ))}
-
-          {/* Connections */}
-          {step >= 1 && <line x1="150" y1="170" x2="656" y2="90" stroke="#00d4aa" strokeWidth="1.5" strokeDasharray="6 6" opacity=".5" />}
-          {step >= 1 && <line x1="150" y1="170" x2="656" y2="250" stroke="#00d4aa" strokeWidth="1.5" strokeDasharray="6 6" opacity=".5" />}
-          {step >= 2 && <line x1="425" y1="252" x2="656" y2="262" stroke="#5b8cff" strokeWidth="1.5" strokeDasharray="6 6" opacity=".7" />}
-          {step >= 3 && <line x1="425" y1="88" x2="656" y2="100" stroke="#8b5cf6" strokeWidth="1.5" strokeDasharray="6 6" opacity=".7" />}
-          {step >= 4 && <line x1="680" y1="114" x2="680" y2="226" stroke="#22c55e" strokeWidth="2" strokeDasharray="8 4" className="animate-flow" />}
-
-          {step >= 5 && (
-            <g className="animate-fade-in">
-              <rect x="600" y="150" width="160" height="30" rx="6" fill="rgba(0,212,170,.12)" stroke="#00d4aa" />
-              <text x="680" y="170" textAnchor="middle" fill="#00d4aa" fontSize="12">encrypted session</text>
-            </g>
-          )}
-        </svg>
-      </div>
-
-      <div className="mt-6 card">
-        <h3 className="font-semibold mb-3">Protocol detail</h3>
-        <div className="grid md:grid-cols-2 gap-4 text-sm">
+      <div className="mt-4 card" style={{ background: 'var(--bg-card)' }}>
+        <h3 className="font-semibold">Protocol detail</h3>
+        <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <div className="mono text-xs mb-2" style={{ color: 'var(--accent)' }}>Agent WS messages</div>
             <ul className="space-y-1.5" style={{ color: 'var(--text-muted)' }}>
@@ -410,7 +429,7 @@ function ConnectionFlow() {
           </div>
           <div>
             <div className="mono text-xs mb-2" style={{ color: '#a78bfa' }}>Relay frame format</div>
-            <pre className="mono text-xs p-3 rounded-lg" style={{ background: 'var(--bg)', color: 'var(--text)' }}>{`[u16 tgtLen][tgt ID]
+            <pre className="mono text-xs p-3 rounded-lg" style={{ background: 'var(--bg-secondary)', color: 'var(--text)' }}>{`[u16 tgtLen][tgt ID]
 [u16 chanID][payload]
 
 chan 0   = WireGuard VPN
@@ -423,62 +442,111 @@ empty    = EOF / close`}</pre>
   )
 }
 
-function Systems() {
+function DashboardSection() {
   return (
-    <div className="animate-fade-in max-w-6xl mx-auto px-5 py-14">
-      <h2 className="text-3xl font-bold mb-2">System status</h2>
-      <p className="mb-8" style={{ color: 'var(--text-muted)' }}>
-        All services in a single Mandala release. Demo values shown — a real deployment reads these from <span className="mono">/health</span> and the topology API.
+    <div className="p-4">
+      <h2 className="text-2xl font-bold mb-4" style={{ color: 'var(--text-primary)' }}>Dashboard</h2>
+      <p style={{ color: 'var(--text-muted)' }}>
+        Remote sessions, health monitoring and audit trail preview.
       </p>
-
-      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 mb-10">
-        {services.map(s => (
-          <div className="card" key={s.name}>
-            <div className="flex items-start justify-between mb-3">
-              <div className="text-2xl">{s.icon}</div>
-              <StatusPill status={s.status} />
-            </div>
-            <h3 className="font-bold">{s.name} <span className="mono text-xs font-normal" style={{ color: 'var(--accent)' }}>{s.port}</span></h3>
-            <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>{s.role}</p>
-            <p className="text-xs mt-3 pt-3 border-t" style={{ color: 'var(--text-muted)', borderColor: 'var(--border)' }}>{s.detail}</p>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+        {[4, 3, 1, 2].map(v => (
+          <div key={v} className="card text-center">
+            <div className="text-3xl font-bold" style={{ color: 'var(--accent)' }}>{v}</div>
+            <div className="text-xs mt-1 uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>{['sessions', 'alerts', 'devices', 'nodes'][['4', '3', '1', '2'].indexOf(String(v))]}</div>
           </div>
         ))}
       </div>
 
-      <h3 className="text-xl font-bold mb-4">Fleet devices</h3>
-      <div className="card overflow-x-auto p-0">
+      <div className="card mt-4" style={{ background: 'var(--bg-card)' }}>
+        <div className="card-header">
+          <h3>Remote terminal</h3>
+          <span className="status-pill status-pill.online" />
+        </div>
+        <div className="card-body h-64 overflow-y-auto" style={{ background: '#05070a', border: '1px solid var(--border)' }}>
+          <div className="mb-3" style={{ color: 'var(--text-muted)' }}>Mandala remote terminal · policy-gated per command</div>
+          <div className="flex items-center gap-2">
+            <span style={{ color: 'var(--accent)' }}>mandala@ghost:~$</span>
+            <input value="" onKeyDown={e => e.key === 'Enter' && alert('command ran')}
+              className="flex-1 bg-transparent outline-none" style={{ color: 'var(--text)' }}
+              placeholder="type a command…" />
+          </div>
+          <div className="mt-2 flex gap-2">
+            <button className="status-pill status-pill.stopped" style={{ background: 'var(--bg-secondary)', color: 'var(--text-muted)', cursor: 'pointer' }}>whoami</button>
+            <button className="status-pill status-pill.stopped" style={{ background: 'var(--bg-secondary)', color: 'var(--text-muted)', cursor: 'pointer' }}>ls</button>
+            <button className="status-pill status-pill.stopped" style={{ background: 'var(--bg-secondary)', color: 'var(--text-muted)', cursor: 'pointer' }}>help</button>
+          </div>
+        </div>
+      </div>
+
+      <div className="card mt-4" style={{ background: 'var(--bg-card)' }}>
+        <div className="card-header">
+          <h3>Audit timeline</h3>
+          <span className="status-pill status-pill.online" style={{ background: 'rgba(99,102,241,.1)', color: 'var(--accent)' }}>chain verified ✓</span>
+        </div>
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs uppercase tracking-wider" style={{ color: 'var(--text-muted)', background: 'var(--surface-2)' }}>
-              <th className="px-5 py-3">Hostname</th><th className="px-5 py-3">OS</th><th className="px-5 py-3">Mesh IP</th>
-              <th className="px-5 py-3">Role</th><th className="px-5 py-3">CPU</th><th className="px-5 py-3">Mem</th><th className="px-5 py-3">Status</th>
+            <tr className="text-left text-xs uppercase tracking-wider" style={{ color: 'var(--text-muted)', background: 'var(--bg-secondary)' }}>
+              <th>Time</th><th>Type</th><th>Actor</th><th>Object</th><th>Result</th>
             </tr>
           </thead>
           <tbody>
-            {devices.map(d => (
-              <tr key={d.id} className="border-t" style={{ borderColor: 'var(--border)' }}>
-                <td className="px-5 py-3 mono" style={{ color: 'var(--accent)' }}>{d.hostname}</td>
-                <td className="px-5 py-3" style={{ color: 'var(--text-muted)' }}>{d.os}</td>
-                <td className="px-5 py-3 mono">{d.ip}</td>
-                <td className="px-5 py-3"><span className="badge" style={{ background: 'var(--surface-2)' }}>{d.role}</span></td>
-                <td className="px-5 py-3 mono">{d.cpu}%</td>
-                <td className="px-5 py-3 mono">{d.mem}%</td>
-                <td className="px-5 py-3"><StatusPill status={d.status} /></td>
-              </tr>
-            ))}
+            <tr className="border-t" style={{ borderColor: 'var(--border)' }}>
+              <td className="px-3 py-3 mono">14:32:08</td>
+              <td className="px-3 py-3 mono" style={{ color: 'var(--accent)' }}>session.start</td>
+              <td>admin</td>
+              <td className="px-3 py-3 mono" style={{ color: 'var(--text-muted)' }}>device:a1b2c3d4</td>
+              <td><span className="badge" style={{ background: 'rgba(99,102,241,.12)', color: 'var(--accent)' }}>allowed</span></td>
+            </tr>
+            <tr className="border-t" style={{ borderColor: 'var(--border)' }}>
+              <td className="px-3 py-3 mono">14:31:52</td>
+              <td className="px-3 py-3 mono" style={{ color: 'var(--accent)' }}>policy.check</td>
+              <td>operator</td>
+              <td className="px-3 py-3 mono" style={{ color: 'var(--text-muted)' }}>tunnel:8080</td>
+              <td><span className="badge" style={{ background: 'rgba(99,102,241,.12)', color: 'var(--accent)' }}>allowed</span></td>
+            </tr>
+            <tr className="border-t" style={{ borderColor: 'var(--border)' }}>
+              <td className="px-3 py-3 mono">14:28:11</td>
+              <td className="px-3 py-3 mono" style={{ color: 'var(--accent)' }}>auth.login</td>
+              <td>admin</td>
+              <td className="px-3 py-3 mono" style={{ color: 'var(--text-muted)' }}>10.0.0.5</td>
+              <td><span className="badge" style={{ background: 'rgba(99,102,241,.12)', color: 'var(--accent)' }}>success</span></td>
+            </tr>
           </tbody>
         </table>
+        <p className="text-xs" style={{ color: 'var(--text-muted)', borderTop: '1px solid var(--border)', paddingTop: '8px' }}>
+          Events are hash-chained (seq / prev_hash / hash) and pinned by HMAC-signed daily anchors. Export as JSON/CSV.
+        </p>
       </div>
+    </div>
+  )
+}
 
-      <div className="mt-8 grid md:grid-cols-3 gap-4">
-        {[
-          ['4', 'mesh nodes', '#00d4aa'],
-          ['3', 'online agents', '#22c55e'],
-          ['1', 'offline', '#ff5c7a'],
-        ].map(([v, l, c]) => (
-          <div className="card text-center" key={l}>
-            <div className="text-4xl font-bold" style={{ color: c }}>{v}</div>
-            <div className="text-xs mt-1 uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>{l}</div>
+function CapabilitiesSection() {
+  return (
+    <div className="p-4">
+      <h2 className="text-2xl font-bold mb-4" style={{ color: 'var(--text-primary)' }}>Capabilities, honestly labeled</h2>
+      <p style={{ color: 'var(--text-muted)' }}>verified against the codebase</p>
+      <div className="grid grid-cols-2 gap-4">
+        {[['WireGuard mesh VPN', '🕸', 'DONE', 'Direct P2P tunnels with ICE/NAT traversal, relay fallback.'],
+          ['Device identity', '🪪', 'DONE', 'Persistent machine.key, short-lived 24h node certs.'],
+          ['RBAC / ABAC policy', '⛊', 'DONE', 'Default-deny engine with role, time, IP and posture conditions.'],
+          ['Remote screen & input', '🖥', 'DONE', 'Screen capture and input injection across X11, Wayland, Windows, Android.'],
+          ['Port-forward tunnels', '⇌', 'DONE', 'TCP forwarders through encrypted relay channels with per-node v2 keys.'],
+          ['Exit nodes & routes', '🌐', 'DONE', 'nftables MASQUERADE egress and LAN subnet routing.'],
+          ['Health monitoring', '♡', 'DONE', 'CPU/mem/disk/network telemetry and alert rules.'],
+          ['Audit event timeline', '◔', 'PARTIAL', 'Hash-chained, HMAC-anchored event log with export and retention.'],
+          ['OIDC SSO & API keys', '🔑', 'PARTIAL', 'OIDC login with PKCE and scoped API keys. TOTP not wired to login.'],
+          ['Enrollment tokens', '🎫', 'PARTIAL', 'One-time, scoped, expiring, revocable tokens.'],
+          ['Apps & signed updates', '📦', 'PARTIAL', 'Ed25519-signed artifacts, assignments, pin/rollback.'],
+          ['Invitations / multi-tenant', '👥', 'PLANNED', 'Scoped friend enrollment and org scoping are roadmap items.']].map(([area, icon, status, detail]) => (
+          <div key={area} className="card" style={{ background: 'var(--bg-card)' }}>
+            <div className="flex items-start justify-between mb-2">
+              <span className="text-2xl">{icon}</span>
+              <span className="status-pill status-pill" style={{ background: status === 'DONE' ? 'rgba(34,197,94,.12)' : status === 'PARTIAL' ? 'rgba(251,191,36,.12)' : 'rgba(139,150,168,.12)', color: status === 'DONE' ? '#4ade80' : status === 'PARTIAL' ? '#f59e0b' : '#9aa0b5' }}>{status}</span>
+            </div>
+            <h3 className="font-semibold">{area}</h3>
+            <p className="text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>{detail}</p>
           </div>
         ))}
       </div>
@@ -486,208 +554,12 @@ function Systems() {
   )
 }
 
-function Dashboard() {
-  const [tab, setTab] = useState<'terminal' | 'screen' | 'audit'>('terminal')
-  const [cmd, setCmd] = useState('')
-  const [history, setHistory] = useState<{ cmd: string; out: string }[]>([
-    { cmd: 'whoami', out: 'mandala' },
-    { cmd: 'mandala vpn state', out: 'interface: mandala0\n  address: 100.64.0.2/32\n  peers: 2\n  exit node: configured' },
-  ])
-
-  const responses: Record<string, string> = {
-    'whoami': 'mandala',
-    'pwd': '/home/mandala',
-    'ls': 'mandala/  config/  data/',
-    'id': 'uid=1000(mandala) gid=1000(mandala) groups=1000(mandala)',
-    'uname -a': 'Linux ghost-laptop 6.12.0-amd64 #1 SMP x86_64 GNU/Linux',
-    'df -h': 'Filesystem  Size  Used  Avail  Use%  Mounted on\n/dev/sda1   40G   12G    26G    32%  /',
-    'mandala vpn state': 'interface: mandala0\n  address: 100.64.0.2/32\n  peers: 2\n  exit node: configured',
-    'mandala peers': '100.64.0.3  lab-workstation  direct  12ms\n100.64.0.4  dev-pi          relay   38ms',
-    'help': 'Available: whoami, pwd, ls, id, uname -a, df -h, mandala vpn state, mandala peers, clear',
-  }
-
-  function run() {
-    if (!cmd.trim()) return
-    if (cmd.trim() === 'clear') { setHistory([]); setCmd(''); return }
-    const out = responses[cmd.trim()] || `command not found: ${cmd.trim()}`
-    setHistory(h => [...h, { cmd: cmd.trim(), out }])
-    setCmd('')
-  }
-
-  const auditEvents = [
-    { t: '14:32:08', type: 'session.start', actor: 'admin', obj: 'device:a1b2c3d4', result: 'allowed' },
-    { t: '14:31:52', type: 'policy.check', actor: 'operator', obj: 'tunnel:8080', result: 'allowed' },
-    { t: '14:28:11', type: 'auth.login', actor: 'admin', obj: '10.0.0.5', result: 'success' },
-    { t: '14:25:44', type: 'cert.issue', actor: 'system', obj: 'node:a1b2c3d4', result: 'success' },
-    { t: '14:22:03', type: 'device.approve', actor: 'admin', obj: 'device:a1b2c3d4', result: 'success' },
-    { t: '14:20:17', type: 'auth.login', actor: 'unknown', obj: '203.0.113.9', result: 'denied' },
-  ]
-
-  return (
-    <div className="animate-fade-in max-w-6xl mx-auto px-5 py-14">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-        <div>
-          <h2 className="text-3xl font-bold mb-2">Dashboard preview</h2>
-          <p style={{ color: 'var(--text-muted)' }}>A taste of the operator console — remote terminal, screen and audit trail.</p>
-        </div>
-        <div className="flex gap-2">
-          {(['terminal', 'screen', 'audit'] as const).map(t => (
-            <button key={t} onClick={() => setTab(t)} className="btn btn-sm"
-              style={{
-                background: tab === t ? 'rgba(0,212,170,.12)' : 'var(--surface-2)',
-                color: tab === t ? 'var(--accent)' : 'var(--text-muted)',
-                border: `1px solid ${tab === t ? 'rgba(0,212,170,.3)' : 'var(--border)'}`,
-              }}>
-              {t === 'terminal' ? '⌨ Terminal' : t === 'screen' ? '🖥 Screen' : '◔ Audit'}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {tab === 'terminal' && (
-        <div className="card animate-fade-in">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <span className="pulse-dot" style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e' }} />
-              <span className="mono text-sm">mandala@ghost-laptop</span>
-              <StatusPill status="online" label="connected" />
-            </div>
-            <span className="text-xs" style={{ color: 'var(--text-muted)' }}>policy: operator → device:a1b2c3d4 → input allow</span>
-          </div>
-          <div className="rounded-lg p-4 h-72 overflow-y-auto mono text-sm" style={{ background: '#05070a', border: '1px solid var(--border)' }}>
-            <div className="mb-3" style={{ color: 'var(--text-muted)' }}>Mandala remote terminal · session via /remote WebSocket · policy-gated per command</div>
-            {history.map((h, i) => (
-              <div key={i} className="mb-3">
-                <div><span style={{ color: 'var(--accent)' }}>mandala@ghost:~$</span> {h.cmd}</div>
-                <pre className="whitespace-pre-wrap mt-1" style={{ color: '#b8c4d4' }}>{h.out}</pre>
-              </div>
-            ))}
-            <div className="flex items-center gap-2">
-              <span style={{ color: 'var(--accent)' }}>mandala@ghost:~$</span>
-              <input value={cmd} onChange={e => setCmd(e.target.value)} onKeyDown={e => e.key === 'Enter' && run()}
-                className="flex-1 bg-transparent outline-none" style={{ color: 'var(--text)' }}
-                placeholder="type a command…" autoFocus />
-            </div>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {['whoami', 'mandala vpn state', 'mandala peers', 'df -h', 'help'].map(c => (
-              <button key={c} onClick={() => { setCmd(c) }} className="badge mono" style={{ background: 'var(--surface-2)', color: 'var(--text-muted)', cursor: 'pointer' }}>{c}</button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === 'screen' && (
-        <div className="card animate-fade-in">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold">Remote screen — ghost-laptop</h3>
-            <StatusPill status="online" label="live 1920×1080" />
-          </div>
-          <div className="rounded-lg overflow-hidden grid-bg flex items-center justify-center" style={{ height: 400, background: '#05070a', border: '1px solid var(--border)' }}>
-            <div className="text-center">
-              <div className="text-6xl mb-4"><Logo size={64} /></div>
-              <div className="font-mono text-sm" style={{ color: 'var(--accent)' }}>screen stream active</div>
-              <div className="text-xs mt-2" style={{ color: 'var(--text-muted)' }}>X11 capture · input injection enabled · policy checked per event</div>
-            </div>
-          </div>
-          <div className="mt-4 grid grid-cols-3 gap-3 text-center text-xs">
-            {[['Latency', '18 ms'], ['FPS', '30'], ['Input', 'enabled']].map(([k, v]) => (
-              <div key={k} className="rounded-lg p-3" style={{ background: 'var(--surface-2)' }}>
-                <div style={{ color: 'var(--text-muted)' }}>{k}</div>
-                <div className="mono font-bold mt-1" style={{ color: 'var(--accent)' }}>{v}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === 'audit' && (
-        <div className="card animate-fade-in overflow-x-auto p-0">
-          <div className="px-5 py-4 flex items-center justify-between" style={{ borderBottom: '1px solid var(--border)' }}>
-            <h3 className="font-semibold">Audit event timeline</h3>
-            <span className="badge mono" style={{ background: 'rgba(0,212,170,.1)', color: 'var(--accent)' }}>chain verified ✓</span>
-          </div>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs uppercase tracking-wider" style={{ color: 'var(--text-muted)', background: 'var(--surface-2)' }}>
-                <th className="px-5 py-3">Time</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Actor</th>
-                <th className="px-5 py-3">Object</th><th className="px-5 py-3">Result</th>
-              </tr>
-            </thead>
-            <tbody>
-              {auditEvents.map((e, i) => (
-                <tr key={i} className="border-t" style={{ borderColor: 'var(--border)' }}>
-                  <td className="px-5 py-3 mono">{e.t}</td>
-                  <td className="px-5 py-3 mono" style={{ color: 'var(--accent)' }}>{e.type}</td>
-                  <td className="px-5 py-3">{e.actor}</td>
-                  <td className="px-5 py-3 mono" style={{ color: 'var(--text-muted)' }}>{e.obj}</td>
-                  <td className="px-5 py-3">
-                    <span className="badge" style={{
-                      background: e.result === 'denied' ? 'rgba(255,92,122,.12)' : 'rgba(0,212,170,.12)',
-                      color: e.result === 'denied' ? 'var(--danger)' : 'var(--accent)',
-                    }}>{e.result}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="px-5 py-3 text-xs" style={{ color: 'var(--text-muted)', borderTop: '1px solid var(--border)' }}>
-            Events are hash-chained (seq / prev_hash / hash) and pinned by HMAC-signed daily anchors. Export as JSON/CSV.
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function Capabilities() {
-  const statusColor = (s: string) => s === 'DONE' ? { bg: 'rgba(34,197,94,.12)', c: '#4ade80' } : s === 'PARTIAL' ? { bg: 'rgba(255,180,84,.12)', c: '#ffb454' } : { bg: 'rgba(139,150,168,.12)', c: '#8b96a8' }
-  return (
-    <section className="max-w-6xl mx-auto px-5 pb-16">
-      <div className="flex items-baseline justify-between mb-6">
-        <h2 className="text-2xl font-bold">Capabilities, honestly labeled</h2>
-        <span className="text-xs" style={{ color: 'var(--text-muted)' }}>verified against the codebase</span>
-      </div>
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {capabilities.map(c => {
-          const sc = statusColor(c.status)
-          return (
-            <div className="card" key={c.area}>
-              <div className="flex items-start justify-between mb-3">
-                <span className="text-2xl">{c.icon}</span>
-                <span className="badge mono" style={{ background: sc.bg, color: sc.c }}>{c.status}</span>
-              </div>
-              <h3 className="font-semibold mb-1">{c.area}</h3>
-              <p className="text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>{c.detail}</p>
-            </div>
-          )
-        })}
-      </div>
-    </section>
-  )
-}
-
-function Footer() {
-  return (
-    <footer className="border-t" style={{ borderColor: 'var(--border)' }}>
-      <div className="max-w-6xl mx-auto px-5 py-8 flex flex-col md:flex-row items-center justify-between gap-4 text-sm">
-        <div className="flex items-center gap-3"><Logo size={24} /><span style={{ color: 'var(--text-muted)' }}>Mandala — secure, self-hosted remote device management.</span></div>
-        <div className="flex gap-4">
-          <a href="https://github.com/jasstej/mandala" target="_blank" rel="noopener" className="hover:underline" style={{ color: 'var(--accent)' }}>GitHub</a>
-          <a href="https://github.com/jasstej/mandala#readme" target="_blank" rel="noopener" className="hover:underline" style={{ color: 'var(--text-muted)' }}>Docs</a>
-          <span style={{ color: 'var(--text-muted)' }}>No telemetry · No back doors</span>
-        </div>
-      </div>
-    </footer>
-  )
-}
-
 /* ------------------------------------------------------------------ */
-/* Main                                                                */
+/* Main                                                               */
 /* ------------------------------------------------------------------ */
 
 export default function Home() {
-  const [section, setSection] = useState<Section>('overview')
+  const [section, setSection] = useState<string>('overview')
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -695,14 +567,14 @@ export default function Home() {
 
   return (
     <main className="min-h-screen">
-      <Header active={section} setActive={setSection} />
+      <Header active={section} setActive={setSection as (s: string) => void} />
       {section === 'overview' && <Overview setActive={setSection} />}
-      {section === 'architecture' && <Architecture />}
-      {section === 'connect' && <ConnectionFlow />}
-      {section === 'systems' && <Systems />}
-      {section === 'dashboard' && <Dashboard />}
-      <Capabilities />
-      <Footer />
+      {section === 'network' && <NetworkSection />}
+      {section === 'architecture' && <ArchitectureSection />}
+      {section === 'systems' && <SystemsSection />}
+      {section === 'connect' && <ConnectSection />}
+      {section === 'dashboard' && <DashboardSection />}
+      {section === 'capabilities' && <CapabilitiesSection />}
     </main>
   )
 }
